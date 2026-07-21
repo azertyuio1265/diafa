@@ -3,7 +3,8 @@
  * يتعامل مع جميع طلبات HTTP بطريقة موحدة وآمنة
  */
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
+// يستخدم الـ API Routes في Next.js مباشرة (لا يحتاج إلى URL خارجي)
+const API_BASE_URL = '/api';
 
 interface FetchOptions extends RequestInit {
   params?: Record<string, string | number | boolean>;
@@ -104,9 +105,7 @@ export const endpoints = {
   auth: {
     login: '/auth/login',
     register: '/auth/register',
-    logout: '/auth/logout',
-    profile: '/auth/profile',
-    refresh: '/auth/refresh',
+    me: '/auth/me',
   },
 
   // Establishments
