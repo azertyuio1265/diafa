@@ -1,26 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { User } from '@/lib/server/models';
+import { Users } from '@/lib/server/supabase-models';
 import { generateToken } from '@/lib/server/jwt';
-import { connectDB } from '@/lib/server/db';
 
 export async function POST(req: NextRequest) {
   try {
-    await connectDB();
-
     const { nom, prenom, email, telephone, motDePasse, role } = await req.json();
 
     if (!nom || !prenom || !email || !motDePasse) {
       return NextResponse.json(
-        { message: 'Champs obligatoires manquants' },
+        { message: 'Missing required fields' },
         { status: 400 }
       );
     }
 
-    const existing = await User.findOne({ where: { email } });
+    const existing = await Users.findByEmail(email);
     if (existing) {
       return NextResponse.json(
-        { message: 'Cet email est deja utilise' },
+        { message: 'Email already in use' },
         { status: 409 }
       );
     }
@@ -28,27 +25,28 @@ export async function POST(req: NextRequest) {
     const finalRole = role === 'owner' ? 'owner' : 'client';
     const hashed = await bcrypt.hash(motDePasse, 10);
 
-    const user = await User.create({
+    const user = await Users.create({
       nom,
       prenom,
       email,
       telephone,
-      motDePasse: hashed,
+      password: hashed,
       role: finalRole,
+      status: 'active',
     });
 
-    const token = generateToken(user);
+    const token = generateToken({ id: user.id, role: user.role });
 
     return NextResponse.json(
       {
-        message: 'Inscription reussie',
+        message: 'Registration successful',
         token,
         user: {
-          id: (user as any).id,
-          nom: (user as any).nom,
-          prenom: (user as any).prenom,
-          email: (user as any).email,
-          role: (user as any).role,
+          id: user.id,
+          nom: user.nom,
+          prenom: user.prenom,
+          email: user.email,
+          role: user.role,
         },
       },
       { status: 201 }
@@ -56,7 +54,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error('[Register Error]', err);
     return NextResponse.json(
-      { message: 'Erreur serveur', error: err.message },
+      { message: 'Server error', error: err.message },
       { status: 500 }
     );
   }

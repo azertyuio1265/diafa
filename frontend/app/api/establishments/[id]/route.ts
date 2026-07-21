@@ -1,33 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Establishment, Room, Review } from '@/lib/server/models';
-import { connectDB } from '@/lib/server/db';
+import { Establishments, Rooms } from '@/lib/server/supabase-models';
 
 export async function GET(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    await connectDB();
-
-    const establishment = await Establishment.findOne({
-      where: { id: params.id, statutValidation: 'valide' },
-      include: [
-        { model: Room, as: 'rooms' },
-        { model: Review, as: 'reviews' },
-      ],
-    });
+    const establishment = await Establishments.findById(params.id);
 
     if (!establishment) {
       return NextResponse.json(
-        { message: 'Etablissement introuvable' },
+        { message: 'Establishment not found' },
         { status: 404 }
       );
     }
 
-    return NextResponse.json(establishment);
+    const rooms = await Rooms.findByEstablishment(params.id);
+    
+    return NextResponse.json({
+      ...establishment,
+      rooms,
+    });
   } catch (err: any) {
     return NextResponse.json(
-      { message: 'Erreur serveur', error: err.message },
+      { message: 'Server error', error: err.message },
       { status: 500 }
     );
   }

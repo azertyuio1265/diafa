@@ -1,29 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Establishment, Room } from '@/lib/server/models';
-import { connectDB } from '@/lib/server/db';
+import { Establishments } from '@/lib/server/supabase-models';
 
 export async function GET(req: NextRequest) {
   try {
-    await connectDB();
-
     const { searchParams } = new URL(req.url);
-    const ville = searchParams.get('ville');
+    const city = searchParams.get('city');
     const type = searchParams.get('type');
 
-    const where: any = { statutValidation: 'valide', actif: true };
-    if (ville) where.ville = ville;
-    if (type) where.type = type;
+    const filters: any = {};
+    if (city) filters.city = city;
+    if (type) filters.type = type;
 
-    const establishments = await Establishment.findAll({
-      where,
-      include: [{ model: Room, as: 'rooms' }],
-      order: [['createdAt', 'DESC']],
-    });
+    const establishments = await Establishments.findAll(filters);
 
     return NextResponse.json(establishments);
   } catch (err: any) {
     return NextResponse.json(
-      { message: 'Erreur serveur', error: err.message },
+      { message: 'Server error', error: err.message },
       { status: 500 }
     );
   }

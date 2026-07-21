@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from './jwt';
-import { User } from './models';
+import { Users } from './supabase-models';
 
 export async function authenticateRequest(req: NextRequest) {
   const authHeader = req.headers.get('authorization');
@@ -8,7 +8,7 @@ export async function authenticateRequest(req: NextRequest) {
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return {
       user: null,
-      error: 'Authentification requise',
+      error: 'Authentication required',
       status: 401,
     };
   }
@@ -17,19 +17,19 @@ export async function authenticateRequest(req: NextRequest) {
     const token = authHeader.split(' ')[1];
     const decoded = verifyToken(token);
     
-    const user = await User.findByPk(decoded.id);
+    const user = await Users.findById(decoded.id);
     if (!user) {
       return {
         user: null,
-        error: 'Utilisateur introuvable',
+        error: 'User not found',
         status: 401,
       };
     }
 
-    if ((user as any).statut === 'bloque') {
+    if (user.status === 'blocked') {
       return {
         user: null,
-        error: 'Compte bloque. Contactez le support',
+        error: 'Account is blocked. Contact support',
         status: 403,
       };
     }
@@ -42,7 +42,7 @@ export async function authenticateRequest(req: NextRequest) {
   } catch (err) {
     return {
       user: null,
-      error: 'Token invalide ou expire',
+      error: 'Invalid or expired token',
       status: 401,
     };
   }

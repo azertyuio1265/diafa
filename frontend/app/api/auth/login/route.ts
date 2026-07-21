@@ -1,50 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { User } from '@/lib/server/models';
+import { Users } from '@/lib/server/supabase-models';
 import { generateToken } from '@/lib/server/jwt';
-import { connectDB } from '@/lib/server/db';
 
 export async function POST(req: NextRequest) {
   try {
-    await connectDB();
-
     const { email, motDePasse } = await req.json();
 
-    const user = await User.findOne({ where: { email } });
+    const user = await Users.findByEmail(email);
     if (!user) {
       return NextResponse.json(
-        { message: 'Email ou mot de passe incorrect' },
+        { message: 'Invalid email or password' },
         { status: 401 }
       );
     }
 
-    const match = await bcrypt.compare(motDePasse, (user as any).motDePasse);
+    const match = await bcrypt.compare(motDePasse, user.password);
     if (!match) {
       return NextResponse.json(
-        { message: 'Email ou mot de passe incorrect' },
+        { message: 'Invalid email or password' },
         { status: 401 }
       );
     }
 
-    if ((user as any).statut === 'bloque') {
+    if (user.status === 'blocked') {
       return NextResponse.json(
-        { message: 'Compte bloque. Contactez le support' },
+        { message: 'Account is blocked. Contact support' },
         { status: 403 }
       );
     }
 
-    const token = generateToken(user);
+    const token = generateToken({ id: user.id, role: user.role });
 
     return NextResponse.json(
       {
-        message: 'Connexion reussie',
+        message: 'Login successful',
         token,
         user: {
-          id: (user as any).id,
-          nom: (user as any).nom,
-          prenom: (user as any).prenom,
-          email: (user as any).email,
-          role: (user as any).role,
+          id: user.id,
+          nom: user.nom,
+          prenom: user.prenom,
+          email: user.email,
+          role: user.role,
         },
       },
       { status: 200 }
@@ -52,7 +49,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error('[Login Error]', err);
     return NextResponse.json(
-      { message: 'Erreur serveur', error: err.message },
+      { message: 'Server error', error: err.message },
       { status: 500 }
     );
   }
