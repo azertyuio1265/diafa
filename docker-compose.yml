@@ -1,0 +1,79 @@
+version: '3.9'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: diyafa-postgres
+    environment:
+      POSTGRES_USER: diyafa_user
+      POSTGRES_PASSWORD: diyafa_password_secure
+      POSTGRES_DB: diyafa_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U diyafa_user -d diyafa_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - diyafa-network
+
+  # Backend API
+  backend:
+    build:
+      context: ./Backend_diyafa-main
+      dockerfile: Dockerfile
+    container_name: diyafa-backend
+    ports:
+      - "5000:5000"
+    environment:
+      NODE_ENV: development
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: diyafa_user
+      DB_PASSWORD: diyafa_password_secure
+      DB_NAME: diyafa_db
+      JWT_SECRET: your_jwt_secret_key_here_change_in_production
+      PORT: 5000
+      API_URL: http://localhost:5000
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./Backend_diyafa-main:/app
+      - /app/node_modules
+    networks:
+      - diyafa-network
+    command: npm run dev
+
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: diyafa-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:5000/api
+      NEXT_PUBLIC_BACKEND_URL: http://localhost:5000
+      NODE_ENV: development
+    depends_on:
+      - backend
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - diyafa-network
+    command: npm run dev
+
+volumes:
+  postgres_data:
+    driver: local
+
+networks:
+  diyafa-network:
+    driver: bridge
